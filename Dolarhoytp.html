@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dólar Blue — Cotización Hoy</title>
+  <style>
+    :root{
+      --bg:#0f1720; --card:#111827; --muted:#9ca3af; --accent:#60a5fa;
+      color-scheme: dark;
+    }
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Arial;background:var(--bg);color:#e6eef8}
+    .wrap{max-width:760px;margin:48px auto;padding:28px;}
+    header h1{margin:0 0 8px;font-size:28px}
+    header p{margin:0;color:var(--muted)}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:20px;border-radius:12px;margin-top:22px;box-shadow:0 6px 18px rgba(0,0,0,0.6)}
+    .grid{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+    .price{font-size:40px;font-weight:700}
+    .small{font-size:14px;color:var(--muted)}
+    .meta{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+    button{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:8px;color:#dbeafe;cursor:pointer}
+    .error{color:#ffb4b4;background:#3b0b0b14;padding:8px;border-radius:8px;margin-top:12px}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Precio del <span style="color:var(--accent)">Dólar Blue</span> — Hoy</h1>
+      <p>Aplicación simple que consulta una API pública y muestra compra/venta y hora de actualización.</p>
+    </header>
+
+    <div class="card" id="card">
+      <div class="grid">
+        <div>
+          <div class="small">Dólar</div>
+          <div class="price" id="dolar-name">—</div>
+          <div class="meta">
+            <div><strong>Compra:</strong> <span id="compra">--</span></div>
+            <div><strong>Venta:</strong> <span id="venta">--</span></div>
+          </div>
+          <div class="small" id="actualizado">Actualizado: --</div>
+        </div>
+
+        <div style="margin-left:auto;text-align:right">
+          <button id="btn-refresh">Actualizar</button>
+          <div style="height:10px"></div>
+          <div class="small">Fuente: Bluelytics (API pública)</div>
+        </div>
+      </div>
+
+      <div id="error" class="error" style="display:none"></div>
+    </div>
+
+    <footer>
+      <div>Hecho con JavaScript • Si la API no responde, usar alternativa o deploy una función para evitar CORS.</div>
+    </footer>
+  </div>
+
+  <script>
+    const API_BLUELYTICS = 'https://api.bluelytics.com.ar/v2/latest';
+    // Alternativa: 'https://dolarapi.com/v1/dolares/blue' (si Bluelytics falla)
+
+    const $ = id => document.getElementById(id);
+    const btn = $('btn-refresh');
+    const errorBox = $('error');
+
+    async function fetchDolar() {
+      errorBox.style.display = 'none';
+      try {
+        const res = await fetch(API_BLUELYTICS, {cache: "no-store"});
+        if (!res.ok) throw new Error('Respuesta de la API: ' + res.status);
+        const data = await res.json();
+        // Bluelytics devuelve estructura con 'blue' y 'oficial', por ejemplo:
+        // { "blue": { "value_buy": 0, "value_sell": 0 }, "oficial": {...}, "last_update": "..." }
+        const blue = data.blue || data['dolar_blue'] || data['dolar_blue'] || null;
+        // manejar distintas estructuras:
+        let compra, venta, nombre = 'Blue', actualizado = data.last_update || data.timestamp || data['fecha'];
+        if (blue) {
+          compra = blue.value_buy ?? blue.compra ?? blue.buy ?? '--';
+          venta  = blue.value_sell ?? blue.venta ?? blue.sell ?? '--';
+        } else if (data?.blue?.value_buy !== undefined) {
+          compra = data.blue.value_buy;
+          venta  = data.blue.value_sell;
+        } else if (data && data.length && data[0]?.casa) {
+          // algunos endpoints devuelven array con casas
+          const casaBlue = data.find(x => /blue/i.test(x.nombre || x.casa || ''));
+          compra = casaBlue ? (casaBlue.compra ?? casaBlue.buy) : '--';
+          venta = casaBlue ? (casaBlue.venta ?? casaBlue.sell) : '--';
+        } else {
+          // fallback a campos directos
+          compra = data.compra ?? data.buy ?? '--';
+          venta  = data.venta ?? data.sell ?? '--';
+        }
+
+        $('dolar-name').textContent = 'Dólar Blue';
+        $('compra').textContent = (typeof compra === 'number') ? `$ ${compra.toFixed(2)}` : compra;
+        $('venta').textContent  = (typeof venta  === 'number') ? `$ ${venta.toFixed(2)}` : venta;
+        $('actualizado').textContent = 'Actualizado: ' + (actualizado ? actualizado : new Date().toLocaleString());
+      } catch (err) {
+        console.error(err);
+        errorBox.style.display = 'block';
+        errorBox.textContent = 'Error al obtener la cotización: ' + err.message + ' — Probá recargar o usar la alternativa.';
+      }
+    }
+
+    btn.addEventListener('click', fetchDolar);
+    // carga inicial
+    fetchDolar();
+  </script>
+</body>
+</html>
